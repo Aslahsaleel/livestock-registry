@@ -169,10 +169,10 @@ vaccination records.
 ### Vaccination Management
 
 - Vaccinations must belong to an existing animal.
+- Vaccinations can only be recorded for ALIVE animals.
 - Vaccination dates cannot be in the future.
 - Vaccination dates cannot precede the animal's date of birth.
-- The same vaccine cannot be recorded within the restricted
-  30-day interval.
+- The same vaccine cannot be recorded within the restricted 30-day interval.
 - A next due date, when provided, must be later than the
   vaccination date.
 
@@ -254,9 +254,7 @@ http://localhost:8080/api/v1
 | GET | /farmers | List farmers |
 | GET | /farmers/{id} | Retrieve farmer by ID |
 | PUT | /farmers/{id} | Update farmer details |
-
-Farmer status management is also available through the
-farmer controller. See Swagger UI for its request contract.
+| PATCH | /farmers/{id}/status | Update farmer status |
 
 ### Animal APIs
 
@@ -521,6 +519,46 @@ additional mapping dependencies for this mini-service.
 - CI/CD pipeline
 - Vaccination reminder notifications
 - Application monitoring and observability
+
+## Implementation Scope
+
+### Completed - Tier 1
+
+- All 10 mandatory REST API endpoints
+- Business rules BR-1 through BR-7
+- Request validation and centralized exception handling
+- Pagination and dynamic filtering
+- Database-level uniqueness constraints
+- Transaction management
+- Swagger/OpenAPI documentation
+- H2 in-memory database
+- Automatic sample data initialization
+- 37 passing automated tests
+
+### Not Implemented
+
+Tier 2 and Tier 3 features are intentionally excluded
+from this submission to focus on a complete, maintainable,
+and thoroughly tested Tier 1 implementation.
+
+The following optional features are not implemented:
+
+- Animal status updates
+- Animal ownership transfer
+- Due vaccination listing
+- Database-level farmer summary
+- Tier 3 stretch features
+
+## Assumptions
+
+- Pagination uses zero-based page numbering.
+- The default page size is 10, with a maximum of 100.
+- Records are sorted by ID in ascending order by default.
+- Vaccine names are compared case-insensitively.
+- Duplicate vaccination checking uses an inclusive
+  30-day interval in both directions.
+- H2 in-memory data is reset when the application restarts.
+- Sample data is initialized automatically at startup.
 
 ## Author
 
