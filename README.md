@@ -240,6 +240,18 @@ http://localhost:8080/v3/api-docs
 Swagger provides interactive API testing, endpoint descriptions,
 request examples, and documented HTTP responses.
 
+The OpenAPI configuration is centralized in `OpenApiConfig.java`.
+
+Reusable error response definitions are registered as OpenAPI
+components and referenced by controllers to reduce duplication
+and maintain consistent API documentation.
+
+Each endpoint documents its successful response and applicable
+error responses.
+
+Request and response media types are explicitly defined as
+application/json where applicable.
+
 ## REST API Endpoints
 
 Base URL:
@@ -354,6 +366,24 @@ Pagination defaults:
 - Maximum page size: 100
 - Default sorting: ID ascending
 
+### Pagination Validation
+
+Pagination parameters are validated declaratively using Jakarta
+Bean Validation annotations.
+
+- `@Min(0)` ensures that the page number is non-negative.
+- `@Min(1)` ensures that the page size is at least 1.
+- `@Max(100)` limits the maximum page size to 100.
+
+Invalid pagination parameters return HTTP 400 Bad Request
+with structured field-level validation errors.
+
+Pagination and filtering are executed at the database level.
+
+Animal filtering uses Spring Data JPA Specifications to combine
+optional farmer, species, and status filters dynamically.
+
+
 ## HTTP Response Codes
 
 | Status | Description |
@@ -362,9 +392,62 @@ Pagination defaults:
 | 201 Created | Resource created successfully |
 | 400 Bad Request | Invalid request or validation failure |
 | 404 Not Found | Requested resource does not exist |
+| 405 Method Not Allowed | Unsupported HTTP method |
+| 406 Not Acceptable | Unsupported response media type |
 | 409 Conflict | Duplicate resource or constraint conflict |
+| 415 Unsupported Media Type | Unsupported request content type |
 | 422 Unprocessable Entity | Business rule violation |
 | 500 Internal Server Error | Unexpected server error |
+
+### Structured Error Responses
+
+API errors are handled centrally using `GlobalExceptionHandler`.
+
+Validation errors include field-level error details.
+
+Example HTTP 400 response:
+
+```json
+{
+  "timestamp": "2026-12-22T10:15:30",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "Validation failed",
+  "path": "/api/v1/farmers",
+  "fieldErrors": [
+    {
+      "field": "page",
+      "message": "Page must be non-negative"
+    }
+  ]
+}
+```
+
+### HTTP 405 Method Not Allowed
+
+Unsupported HTTP method responses identify the rejected method
+and list the supported methods for the requested endpoint.
+
+Example response for DELETE /api/v1/farmers:
+
+```json
+{
+  "timestamp": "2026-12-22T10:15:30",
+  "status": 405,
+  "error": "Method Not Allowed",
+  "message": "HTTP method DELETE is not supported. Supported methods: GET, POST",
+  "path": "/api/v1/farmers"
+}
+```
+
+The standard HTTP Allow header is preserved.
+
+HTTP 406 responses may have an empty body when the requested
+response media type cannot be produced.
+
+Internal exception details and stack traces are not exposed
+in API error responses.
+
 
 ## H2 Database Console
 
@@ -416,8 +499,9 @@ without manually creating initial records.
 
 ## Automated Testing
 
-The project includes service unit tests and REST API
-integration tests.
+The project includes 82 automated tests covering service-layer
+business rules, REST API behavior, database queries, persistence,
+validation, and end-to-end application workflows.
 
 ### Test Technologies
 
@@ -425,6 +509,85 @@ integration tests.
 - Mockito
 - Spring Boot Test
 - MockMvc
+- Spring Data JPA Test
+- TestEntityManager
+- TestRestTemplate
+- JdbcTemplate
+- Embedded H2 Database
+- AssertJ
+
+### Testing Strategy
+
+#### Service Unit Tests
+
+Service-layer tests use JUnit 5 and Mockito to verify business
+logic independently of the database and HTTP layer.
+
+Coverage includes duplicate detection, resource lookup,
+farmer status restrictions, animal registration rules,
+and vaccination validation.
+
+#### MockMvc Integration Tests
+
+MockMvc tests load the Spring application context and verify
+REST endpoints, request validation, response structures,
+filtering, pagination, and HTTP status codes.
+
+#### JPA Repository Tests
+
+Repository tests use `@DataJpaTest` with an embedded H2 database.
+
+They verify:
+
+- Entity persistence and retrieval
+- Database-level uniqueness constraints
+- Farmer and animal relationships
+- Derived repository queries
+- Status-based filtering
+- Dynamic JPA Specifications
+- Database-level pagination
+- Vaccination history ordering
+- Case-insensitive vaccine matching
+- Inclusive 30-day vaccination boundaries
+
+Each repository test runs within a transaction that is
+automatically rolled back after execution.
+
+#### End-to-End HTTP Integration Tests
+
+The `LivestockIntegrationTest` class uses
+`@SpringBootTest(webEnvironment = RANDOM_PORT)` and
+`TestRestTemplate` to send real HTTP requests to the running
+embedded web server.
+
+These tests exercise the complete application flow:
+
+HTTP Client -> Controller -> Service -> Repository -> H2 Database
+
+A separate in-memory database is used:
+
+jdbc:h2:mem:livestock-integration-test
+
+Database records are explicitly cleaned before each test
+to ensure test isolation.
+
+Repository queries and JdbcTemplate are used to verify
+database persistence and foreign key relationships.
+
+Coverage includes:
+
+- Farmer registration and updates
+- Duplicate farmer rejection
+- Animal registration and ownership
+- Inactive farmer restrictions
+- Farmer deactivation rules
+- Vaccination persistence and history
+- Duplicate vaccination date boundaries
+- Deceased animal vaccination restrictions
+- Combined filtering and pagination
+- Declarative pagination validation
+- HTTP 405 responses and Allow headers
+- HTTP 406 and HTTP 415 responses
 
 ### Test Results
 
@@ -435,12 +598,27 @@ integration tests.
 | AnimalServiceTest | 5 | 5 |
 | VaccinationServiceTest | 5 | 5 |
 | LivestockControllerTest | 20 | 20 |
-| Total | 37 | 37 |
+| FarmerRepositoryTest | 8 | 8 |
+| AnimalRepositoryTest | 10 | 10 |
+| VaccinationRepositoryTest | 11 | 11 |
+| LivestockIntegrationTest | 16 | 16 |
+| **Total** | **82** | **82** |
 
-Latest verified build:
+### Test Distribution
+
+| Test Category | Count |
+|---------------|-------|
+| Service unit tests | 16 |
+| MockMvc integration tests | 20 |
+| JPA repository tests | 29 |
+| End-to-end HTTP integration tests | 16 |
+| Application context test | 1 |
+| **Total** | **82** |
+
+### Latest Verified Build
 
 ```text
-Tests run: 37
+Tests run: 82
 Failures: 0
 Errors: 0
 Skipped: 0
@@ -448,7 +626,7 @@ Skipped: 0
 BUILD SUCCESS
 ```
 
-### Run Tests
+### Run All Tests
 
 Windows:
 
@@ -462,41 +640,65 @@ Linux or macOS:
 ./mvnw test
 ```
 
+### Run Repository Tests Individually
+
+```powershell
+.\mvnw.cmd "-Dtest=FarmerRepositoryTest" test
+.\mvnw.cmd "-Dtest=AnimalRepositoryTest" test
+.\mvnw.cmd "-Dtest=VaccinationRepositoryTest" test
+```
+
+### Run End-to-End Integration Tests
+
+```powershell
+.\mvnw.cmd "-Dtest=LivestockIntegrationTest" test
+```
+
+### Complete Build Verification
+
+Windows:
+
+```powershell
+.\mvnw.cmd clean verify
+```
+
+Linux or macOS:
+
+```bash
+./mvnw clean verify
+```
+
 Test reports are generated in:
 
 ```text
 target/surefire-reports/
 ```
 
-## Technical Decisions
+### Declarative Pagination Validation
 
-### Layered Architecture
+Jakarta Bean Validation annotations are used to validate
+pagination parameters instead of manually throwing exceptions
+inside controllers.
 
-Separates HTTP request handling, business logic, and
-database access to improve maintainability and testability.
+This keeps controllers focused on HTTP request handling
+and delegates validation to the framework.
 
-### DTOs Instead of Direct Entity Exposure
+### Centralized OpenAPI Configuration
 
-Provides controlled API contracts and avoids exposing
-internal entity relationships directly.
+Common API error responses are defined once in OpenApiConfig
+and referenced by individual controllers.
 
-### Constructor Dependency Injection
+This reduces annotation duplication and improves documentation
+consistency and maintainability.
 
-Makes dependencies explicit and simplifies unit testing.
+### Database-Backed Testing
 
-### Centralized Exception Handling
+Repository tests verify actual SQL queries, database constraints,
+entity relationships, and pagination using an embedded H2 database.
 
-Provides consistent REST API error handling.
-
-### H2 In-Memory Database
-
-Simplifies local setup and assessment without requiring
-an external database installation.
-
-### Manual DTO Mapping
-
-Keeps the mapping implementation explicit and avoids
-additional mapping dependencies for this mini-service.
+End-to-end HTTP integration tests verify the complete application
+workflow and confirm that successful requests persist data
+correctly while rejected requests do not create unwanted records.
 
 ## Current Limitations
 
@@ -527,13 +729,21 @@ additional mapping dependencies for this mini-service.
 - All 10 mandatory REST API endpoints
 - Business rules BR-1 through BR-7
 - Request validation and centralized exception handling
-- Pagination and dynamic filtering
+- Declarative pagination parameter validation
+- Database-level pagination and dynamic filtering
 - Database-level uniqueness constraints
 - Transaction management
-- Swagger/OpenAPI documentation
+- Centralized Swagger/OpenAPI response definitions
+- Detailed HTTP 405 responses with supported methods
 - H2 in-memory database
 - Automatic sample data initialization
-- 37 passing automated tests
+- 16 service unit tests
+- 20 MockMvc integration tests
+- 29 JPA repository tests
+- 16 end-to-end HTTP integration tests
+- 1 application context test
+- 82 passing automated tests
+- Successful clean Maven build verification
 
 ### Not Implemented
 
@@ -559,6 +769,26 @@ The following optional features are not implemented:
   30-day interval in both directions.
 - H2 in-memory data is reset when the application restarts.
 - Sample data is initialized automatically at startup.
+
+## Code Review Improvements
+
+The implementation was refined following technical review
+feedback.
+
+| Review Feedback | Improvement |
+|-----------------|-------------|
+| Missing repository tests | Added 29 database-backed JPA repository tests |
+| Integration testing | Added 16 real HTTP end-to-end integration tests |
+| Repeated Swagger annotations | Centralized reusable OpenAPI error responses |
+| Generic HTTP 405 message | Included rejected and supported HTTP methods |
+| Manual pagination checks | Replaced with declarative Bean Validation |
+
+The automated test suite was expanded from 37 to 82 tests.
+
+All 82 tests passed with zero failures, errors, or skipped tests
+during clean Maven build verification.
+
+The implementation remains within the original Tier 1 scope.
 
 ## Author
 
