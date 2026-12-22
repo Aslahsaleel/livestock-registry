@@ -5,6 +5,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -12,39 +13,29 @@ import com.livestock.registry.dto.request.FarmerRequest;
 import com.livestock.registry.dto.request.FarmerStatusRequest;
 import com.livestock.registry.dto.response.FarmerResponse;
 import com.livestock.registry.dto.response.PageResponse;
-import com.livestock.registry.dto.response.ErrorResponse;
 import com.livestock.registry.enums.FarmerStatus;
 import com.livestock.registry.service.FarmerService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Max;
 
-@ApiResponse(
-    responseCode = "400",
-    description = "Invalid request or validation failure",
-    content = @Content(
-        mediaType = "application/json",
-        schema = @Schema(implementation = ErrorResponse.class)
-    )
-)
-@ApiResponse(
-    responseCode = "500",
-    description = "Unexpected internal server error",
-    content = @Content(
-        mediaType = "application/json",
-        schema = @Schema(implementation = ErrorResponse.class)
-    )
-)
 @RestController
-@RequestMapping("/api/v1/farmers")
+@RequestMapping(
+        value = "/api/v1/farmers",
+        produces = MediaType.APPLICATION_JSON_VALUE
+)
 @Tag(name = "Farmers", description = "Farmer management APIs")
+@ApiResponse(
+        responseCode = "400",
+        ref = "#/components/responses/BadRequest")
+@ApiResponse(
+        responseCode = "500",
+        ref = "#/components/responses/InternalServerError")
 public class FarmerController {
 
     private final FarmerService farmerService;
@@ -53,40 +44,14 @@ public class FarmerController {
         this.farmerService = farmerService;
     }
 
-    @PostMapping
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Register a new farmer")
     @ApiResponse(
-        responseCode = "201",
-        description = "Resource created successfully"
-    )
+            responseCode = "201",
+            description = "Farmer registered successfully")
     @ApiResponse(
-        responseCode = "200",
-        description = "Request completed successfully"
-    )
-    @ApiResponse(
-        responseCode = "404",
-        description = "Requested resource not found",
-        content = @Content(
-            mediaType = "application/json",
-            schema = @Schema(implementation = ErrorResponse.class)
-        )
-    )
-    @ApiResponse(
-        responseCode = "409",
-        description = "Duplicate resource",
-        content = @Content(
-            mediaType = "application/json",
-            schema = @Schema(implementation = ErrorResponse.class)
-        )
-    )
-    @ApiResponse(
-        responseCode = "422",
-        description = "Business rule violation",
-        content = @Content(
-            mediaType = "application/json",
-            schema = @Schema(implementation = ErrorResponse.class)
-        )
-    )
+            responseCode = "409",
+            ref = "#/components/responses/Conflict")
     public ResponseEntity<FarmerResponse> createFarmer(
             @Valid @RequestBody FarmerRequest request) {
 
@@ -96,6 +61,12 @@ public class FarmerController {
 
     @GetMapping("/{id}")
     @Operation(summary = "Get farmer by ID")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Farmer retrieved successfully")
+    @ApiResponse(
+            responseCode = "404",
+            ref = "#/components/responses/NotFound")
     public ResponseEntity<FarmerResponse> getFarmerById(
             @PathVariable Long id) {
 
@@ -105,6 +76,9 @@ public class FarmerController {
 
     @GetMapping
     @Operation(summary = "List farmers with pagination and status filter")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Farmers retrieved successfully")
     public ResponseEntity<PageResponse<FarmerResponse>> getAllFarmers(
 
             @RequestParam(defaultValue = "0")
@@ -126,8 +100,20 @@ public class FarmerController {
                 farmerService.getAllFarmers(status, pageable));
     }
 
-    @PutMapping("/{id}")
+    @PutMapping(
+            value = "/{id}",
+            consumes = MediaType.APPLICATION_JSON_VALUE
+    )
     @Operation(summary = "Update farmer details")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Farmer updated successfully")
+    @ApiResponse(
+            responseCode = "404",
+            ref = "#/components/responses/NotFound")
+    @ApiResponse(
+            responseCode = "409",
+            ref = "#/components/responses/Conflict")
     public ResponseEntity<FarmerResponse> updateFarmer(
             @PathVariable Long id,
             @Valid @RequestBody FarmerRequest request) {
@@ -136,8 +122,20 @@ public class FarmerController {
                 farmerService.updateFarmer(id, request));
     }
 
-    @PatchMapping("/{id}/status")
+    @PatchMapping(
+            value = "/{id}/status",
+            consumes = MediaType.APPLICATION_JSON_VALUE
+    )
     @Operation(summary = "Update farmer status")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Farmer status updated successfully")
+    @ApiResponse(
+            responseCode = "404",
+            ref = "#/components/responses/NotFound")
+    @ApiResponse(
+            responseCode = "422",
+            ref = "#/components/responses/UnprocessableEntity")
     public ResponseEntity<FarmerResponse> updateFarmerStatus(
             @PathVariable Long id,
             @Valid @RequestBody FarmerStatusRequest request) {
