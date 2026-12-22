@@ -23,6 +23,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 
 import com.livestock.registry.dto.response.ErrorResponse;
 import com.livestock.registry.dto.response.ErrorResponse.FieldError;
@@ -307,6 +308,18 @@ public class GlobalExceptionHandler
         return ResponseEntity.status(status).body(response);
     }
 
+ // Handle unsupported response media types
+
+    @Override
+    protected ResponseEntity<Object> handleHttpMediaTypeNotAcceptable(
+            HttpMediaTypeNotAcceptableException ex,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+
+        return new ResponseEntity<>(null, headers, status);
+    }
+    
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(
             Exception ex,
