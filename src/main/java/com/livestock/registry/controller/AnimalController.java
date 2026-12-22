@@ -7,7 +7,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.livestock.registry.dto.request.AnimalRequest;
 import com.livestock.registry.dto.response.AnimalResponse;
@@ -24,6 +23,8 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 
 @ApiResponse(
     responseCode = "400",
@@ -123,18 +124,24 @@ public class AnimalController {
         description = "Animals retrieved successfully"
     )
     public ResponseEntity<PageResponse<AnimalResponse>> getAllAnimals(
-            @RequestParam(required = false) Long farmerId,
-            @RequestParam(required = false) Species species,
-            @RequestParam(required = false) AnimalStatus status,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
 
-        if (page < 0 || size < 1 || size > 100) {
+            @RequestParam(required = false)
+            Long farmerId,
 
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Page must be non-negative and size must be between 1 and 100");
-        }
+            @RequestParam(required = false)
+            Species species,
+
+            @RequestParam(required = false)
+            AnimalStatus status,
+
+            @RequestParam(defaultValue = "0")
+            @Min(value = 0, message = "Page must be non-negative")
+            int page,
+
+            @RequestParam(defaultValue = "10")
+            @Min(value = 1, message = "Size must be at least 1")
+            @Max(value = 100, message = "Size must not exceed 100")
+            int size) {
 
         Pageable pageable = PageRequest.of(
                 page, size, Sort.by("id").ascending());

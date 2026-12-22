@@ -3,25 +3,27 @@ package com.livestock.registry.exception;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import com.livestock.registry.dto.response.ErrorResponse.FieldError;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.context.request.WebRequest;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatusCode;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import com.livestock.registry.dto.response.ErrorResponse;
+import com.livestock.registry.dto.response.ErrorResponse.FieldError;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -101,6 +103,70 @@ public class GlobalExceptionHandler
         );
     }
 
+    // Handle request parameter validation failures
+
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(
+            HandlerMethodValidationException ex,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+
+        if (ex.isForReturnValue()) {
+            logger.error("Controller return value validation failed", ex);
+
+            return handleExceptionInternal(
+                    ex, null, headers, status, request);
+        }
+
+        List<FieldError> fieldErrors = ex
+                .getParameterValidationResults()
+                .stream()
+                .flatMap(result -> {
+
+                    RequestParam annotation = result
+                            .getMethodParameter()
+                            .getParameterAnnotation(RequestParam.class);
+
+                    String parameterName = result
+                            .getMethodParameter()
+                            .getParameterName();
+
+                    if (annotation != null) {
+                        if (!annotation.name().isBlank()) {
+                            parameterName = annotation.name();
+                        } else if (!annotation.value().isBlank()) {
+                            parameterName = annotation.value();
+                        }
+                    }
+
+                    final String field = parameterName != null
+                            ? parameterName
+                            : "parameter";
+
+                    return result.getResolvableErrors()
+                            .stream()
+                            .map(error -> new FieldError(
+                                    field,
+                                    error.getDefaultMessage()));
+                })
+                .toList();
+
+        ErrorResponse response = new ErrorResponse(
+                LocalDateTime.now(),
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                "Validation failed",
+                request.getDescription(false)
+                        .replaceFirst("^uri=", ""),
+                fieldErrors
+        );
+
+        return new ResponseEntity<>(
+                response, headers, HttpStatus.BAD_REQUEST
+        );
+    }
+
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(
             HttpMessageNotReadableException ex,
@@ -113,7 +179,8 @@ public class GlobalExceptionHandler
                 HttpStatus.BAD_REQUEST.value(),
                 HttpStatus.BAD_REQUEST.getReasonPhrase(),
                 "Invalid JSON or unsupported field value",
-                request.getDescription(false).replaceFirst("^uri=", ""),
+                request.getDescription(false)
+                        .replaceFirst("^uri=", ""),
                 null
         );
 
@@ -132,7 +199,8 @@ public class GlobalExceptionHandler
         String message = "Invalid parameter value";
 
         if (ex instanceof MethodArgumentTypeMismatchException mismatch) {
-            message = "Invalid value for parameter: " + mismatch.getName();
+            message = "Invalid value for parameter: "
+                    + mismatch.getName();
         }
 
         ErrorResponse response = new ErrorResponse(
@@ -140,7 +208,8 @@ public class GlobalExceptionHandler
                 HttpStatus.BAD_REQUEST.value(),
                 HttpStatus.BAD_REQUEST.getReasonPhrase(),
                 message,
-                request.getDescription(false).replaceFirst("^uri=", ""),
+                request.getDescription(false)
+                        .replaceFirst("^uri=", ""),
                 null
         );
 
@@ -196,7 +265,7 @@ public class GlobalExceptionHandler
 
         return ResponseEntity.status(status).body(response);
     }
-    
+
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(
             Exception ex,

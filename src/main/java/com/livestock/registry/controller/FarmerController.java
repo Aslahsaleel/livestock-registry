@@ -7,42 +7,41 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.livestock.registry.dto.request.FarmerRequest;
 import com.livestock.registry.dto.request.FarmerStatusRequest;
 import com.livestock.registry.dto.response.FarmerResponse;
 import com.livestock.registry.dto.response.PageResponse;
+import com.livestock.registry.dto.response.ErrorResponse;
 import com.livestock.registry.enums.FarmerStatus;
 import com.livestock.registry.service.FarmerService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
-
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-import com.livestock.registry.dto.response.ErrorResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 
 @ApiResponse(
-	    responseCode = "400",
-	    description = "Invalid request or validation failure",
-	    content = @Content(
-	        mediaType = "application/json",
-	        schema = @Schema(implementation = ErrorResponse.class)
-	    )
-	)
+    responseCode = "400",
+    description = "Invalid request or validation failure",
+    content = @Content(
+        mediaType = "application/json",
+        schema = @Schema(implementation = ErrorResponse.class)
+    )
+)
 @ApiResponse(
-	    responseCode = "500",
-	    description = "Unexpected internal server error",
-	    content = @Content(
-	        mediaType = "application/json",
-	        schema = @Schema(implementation = ErrorResponse.class)
-	    )
-	)
-
+    responseCode = "500",
+    description = "Unexpected internal server error",
+    content = @Content(
+        mediaType = "application/json",
+        schema = @Schema(implementation = ErrorResponse.class)
+    )
+)
 @RestController
 @RequestMapping("/api/v1/farmers")
 @Tag(name = "Farmers", description = "Farmer management APIs")
@@ -57,37 +56,37 @@ public class FarmerController {
     @PostMapping
     @Operation(summary = "Register a new farmer")
     @ApiResponse(
-    	    responseCode = "201",
-    	    description = "Resource created successfully"
-    	)
+        responseCode = "201",
+        description = "Resource created successfully"
+    )
     @ApiResponse(
-    	    responseCode = "200",
-    	    description = "Request completed successfully"
-    	)
+        responseCode = "200",
+        description = "Request completed successfully"
+    )
     @ApiResponse(
-    	    responseCode = "404",
-    	    description = "Requested resource not found",
-    	    content = @Content(
-    	        mediaType = "application/json",
-    	        schema = @Schema(implementation = ErrorResponse.class)
-    	    )
-    	)
+        responseCode = "404",
+        description = "Requested resource not found",
+        content = @Content(
+            mediaType = "application/json",
+            schema = @Schema(implementation = ErrorResponse.class)
+        )
+    )
     @ApiResponse(
-    	    responseCode = "409",
-    	    description = "Duplicate resource",
-    	    content = @Content(
-    	        mediaType = "application/json",
-    	        schema = @Schema(implementation = ErrorResponse.class)
-    	    )
-    	)
+        responseCode = "409",
+        description = "Duplicate resource",
+        content = @Content(
+            mediaType = "application/json",
+            schema = @Schema(implementation = ErrorResponse.class)
+        )
+    )
     @ApiResponse(
-    	    responseCode = "422",
-    	    description = "Business rule violation",
-    	    content = @Content(
-    	        mediaType = "application/json",
-    	        schema = @Schema(implementation = ErrorResponse.class)
-    	    )
-    	)
+        responseCode = "422",
+        description = "Business rule violation",
+        content = @Content(
+            mediaType = "application/json",
+            schema = @Schema(implementation = ErrorResponse.class)
+        )
+    )
     public ResponseEntity<FarmerResponse> createFarmer(
             @Valid @RequestBody FarmerRequest request) {
 
@@ -107,15 +106,18 @@ public class FarmerController {
     @GetMapping
     @Operation(summary = "List farmers with pagination and status filter")
     public ResponseEntity<PageResponse<FarmerResponse>> getAllFarmers(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size,
-            @RequestParam(required = false) FarmerStatus status) {
 
-        if (page < 0 || size < 1 || size > 100) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Page must be non-negative and size must be between 1 and 100");
-        }
+            @RequestParam(defaultValue = "0")
+            @Min(value = 0, message = "Page must be non-negative")
+            int page,
+
+            @RequestParam(defaultValue = "10")
+            @Min(value = 1, message = "Size must be at least 1")
+            @Max(value = 100, message = "Size must not exceed 100")
+            int size,
+
+            @RequestParam(required = false)
+            FarmerStatus status) {
 
         Pageable pageable = PageRequest.of(
                 page, size, Sort.by("id").ascending());
