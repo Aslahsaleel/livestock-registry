@@ -12,7 +12,6 @@ import com.livestock.registry.entity.Animal;
 import com.livestock.registry.entity.Vaccination;
 import com.livestock.registry.enums.AnimalStatus;
 import com.livestock.registry.exception.BusinessRuleException;
-import com.livestock.registry.exception.DuplicateResourceException;
 import com.livestock.registry.exception.ResourceNotFoundException;
 import com.livestock.registry.mapper.VaccinationMapper;
 import com.livestock.registry.repository.AnimalRepository;
@@ -71,7 +70,7 @@ public class VaccinationService {
 
         if (duplicate) {
 
-            throw new DuplicateResourceException(
+            throw new BusinessRuleException(
                     "Same vaccine cannot be recorded within 30 days");
         }
 

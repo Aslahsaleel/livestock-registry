@@ -2,8 +2,8 @@
 package com.livestock.registry.exception;
 
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.List;
+import com.livestock.registry.dto.response.ErrorResponse.FieldError;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,6 +19,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.livestock.registry.dto.response.ErrorResponse;
 
@@ -63,7 +64,7 @@ public class GlobalExceptionHandler
             HttpServletRequest request) {
 
         return buildErrorResponse(
-                HttpStatus.BAD_REQUEST,
+                HttpStatus.UNPROCESSABLE_ENTITY,
                 ex.getMessage(),
                 request.getRequestURI(),
                 null
@@ -77,21 +78,21 @@ public class GlobalExceptionHandler
             HttpStatusCode status,
             WebRequest request) {
 
-        Map<String, String> fieldErrors = new LinkedHashMap<>();
-
-        ex.getBindingResult()
+        List<FieldError> fieldErrors = ex.getBindingResult()
                 .getFieldErrors()
-                .forEach(error -> fieldErrors.putIfAbsent(
+                .stream()
+                .map(error -> new FieldError(
                         error.getField(),
-                        error.getDefaultMessage()
-                ));
+                        error.getDefaultMessage()))
+                .toList();
 
         ErrorResponse response = new ErrorResponse(
                 LocalDateTime.now(),
                 HttpStatus.BAD_REQUEST.value(),
                 HttpStatus.BAD_REQUEST.getReasonPhrase(),
                 "Validation failed",
-                request.getDescription(false).replaceFirst("^uri=", ""),
+                request.getDescription(false)
+                        .replaceFirst("^uri=", ""),
                 fieldErrors
         );
 
@@ -182,7 +183,7 @@ public class GlobalExceptionHandler
             HttpStatus status,
             String message,
             String path,
-            Map<String, String> fieldErrors) {
+            List<FieldError> fieldErrors) {
 
         ErrorResponse response = new ErrorResponse(
                 LocalDateTime.now(),
@@ -194,5 +195,42 @@ public class GlobalExceptionHandler
         );
 
         return ResponseEntity.status(status).body(response);
+    }
+    
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(
+            Exception ex,
+            Object body,
+            HttpHeaders headers,
+            HttpStatusCode statusCode,
+            WebRequest request) {
+
+        HttpStatus status = HttpStatus.resolve(statusCode.value());
+
+        String error = status != null
+                ? status.getReasonPhrase()
+                : "HTTP Error";
+
+        String message = error;
+
+        if (ex instanceof ResponseStatusException exception
+                && exception.getReason() != null) {
+
+            message = exception.getReason();
+        }
+
+        ErrorResponse response = new ErrorResponse(
+                LocalDateTime.now(),
+                statusCode.value(),
+                error,
+                message,
+                request.getDescription(false)
+                        .replaceFirst("^uri=", ""),
+                null
+        );
+
+        return new ResponseEntity<>(
+                response, headers, statusCode
+        );
     }
 }
