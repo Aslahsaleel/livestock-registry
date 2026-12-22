@@ -2,6 +2,7 @@
 package com.livestock.registry.exception;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -12,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -164,6 +166,45 @@ public class GlobalExceptionHandler
 
         return new ResponseEntity<>(
                 response, headers, HttpStatus.BAD_REQUEST
+        );
+    }
+
+    // Handle unsupported HTTP methods
+
+    @Override
+    protected ResponseEntity<Object> handleHttpRequestMethodNotSupported(
+            HttpRequestMethodNotSupportedException ex,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+
+        String message = "HTTP method " + ex.getMethod()
+                + " is not supported.";
+
+        String[] supportedMethods = ex.getSupportedMethods();
+
+        if (supportedMethods != null
+                && supportedMethods.length > 0) {
+
+            message += " Supported methods: "
+                    + String.join(", ",
+                            Arrays.stream(supportedMethods)
+                                    .sorted()
+                                    .toList());
+        }
+
+        ErrorResponse response = new ErrorResponse(
+                LocalDateTime.now(),
+                HttpStatus.METHOD_NOT_ALLOWED.value(),
+                HttpStatus.METHOD_NOT_ALLOWED.getReasonPhrase(),
+                message,
+                request.getDescription(false)
+                        .replaceFirst("^uri=", ""),
+                null
+        );
+
+        return new ResponseEntity<>(
+                response, headers, HttpStatus.METHOD_NOT_ALLOWED
         );
     }
 
